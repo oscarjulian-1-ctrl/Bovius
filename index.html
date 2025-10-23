@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bovius - Sistema de Gestión Ganadera</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&display=swap');
+        .font-serif { font-family: 'Libre Baskerville', serif; }
+        .animate-spin { animation: spin 1s linear infinite; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div id="app"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        function BoviusSystem() {
+            // IMPORTANTE: Tu URL de Google Apps Script
+            const API_URL = 'https://script.google.com/macros/s/AKfycbxQKWDulemvDdgDSKvnpJM460dUiqdvYhgPzS-q2OBklUrRDTQ39vlVR77tPDxiJaAnUg/exec';
+
+            const [isLoggedIn, setIsLoggedIn] = useState(false);
+            const [userType, setUserType] = useState(null);
+            const [username, setUsername] = useState('');
+            const [currentPage, setCurrentPage] = useState('home');
+            const [loading, setLoading] = useState(false);
+
+            const users = [
+                { username: 'admin', password: 'admin123', type: 'admin', nombre: 'Administrador' },
+                { username: 'usuario', password: 'user123', type: 'user', nombre: 'Usuario Común' }
+            ];
+
+            const razasVacas = [
+                'Holstein', 'Jersey', 'Angus', 'Brahman', 'Simmental',
+                'Charolais', 'Hereford', 'Gyr', 'Normando', 'Pardo Suizo'
+            ];
+
+            const [vacas, setVacas] = useState([]);
+            const [alimentos, setAlimentos] = useState([]);
+
+            useEffect(() => {
+                if (isLoggedIn) {
+                    cargarVacas();
+                    cargarAlimentos();
+                }
+            }, [isLoggedIn]);
+
+            const cargarVacas = async () => {
+                setLoading(true);
+                try {
+                    console.log('🔄 Cargando vacas...');
+                    const response = await fetch(`${API_URL}?action=getVacas`);
+                    const result = await response.json();
+                    console.log('📦 Resultado:', result);
+                    if (result.success) {
+                        setVacas(result.data || []);
+                        console.log('✅ Vacas cargadas:', result.data.length);
+                    } else {
+                        alert('Error: ' + result.message);
+                    }
+                } catch (error) {
+                    console.error('❌ Error:', error);
+                    alert('Error al cargar vacas: ' + error.message);
+                }
+                setLoading(false);
+            };
+
+            const cargarAlimentos = async () => {
+                try {
+                    const response = await fetch(`${API_URL}?action=getAlimentos`);
+                    const result = await response.json();
+                    if (result.success) {
+                        setAlimentos(result.data || []);
+                    }
+                } catch (error) {
+                    console.error('Error:', error);
+                }
+            };
+
+            const agregarVacaAPI = async (vacaData) => {
+                setLoading(true);
+                try {
+                    const response = await fetch(`${API_URL}?action=addVaca`, {
+                        method: 'POST',
+                        body: JSON.stringify(vacaData)
+                    });
+                    const result = await response.json();
+                    if (result.success) {
+                        alert('Vaca agregada exitosamente');
+                        await cargarVacas();
+                        return true;
+                    } else {
+                        alert('Error: ' + result.message);
+                    }
+                } catch (error) {
+                    console.error('Error:', error);
+                    alert('Error al agregar vaca');
+                }
+                setLoading(false);
+                return false;
+            };
+
+            const eliminarVacaAPI = async (id) => {
+                if (!window.confirm('¿Estás seguro de eliminar esta vaca?')) return false;
+                
+                setLoading(true);
+                try {
+                    const response = await fetch(`${API_URL}?action=deleteVaca`, {
+                        method: 'POST',
+                        body: JSON.stringify({ id })
+                    });
+                    const result = await response.json();
+                    if (result.success) {
+                        alert('Vaca eliminada exitosamente');
+                        await cargarVacas();
+                        return true;
+                    }
+                } catch (error) {
+                    console.error('Error:', error);
+                    alert('Error al eliminar vaca');
+                }
+                setLoading(false);
+                return false;
+            };
+
+            const agregarAlimentoAPI = async (alimentoData) => {
+                setLoading(true);
+                try {
+                    const response = await fetch(`${API_URL}?action=addAlimento`, {
+                        method: 'POST',
+                        body: JSON.stringify(alimentoData)
+                    });
+                    const result = await response.json();
+                    if (result.success) {
+                        alert('Alimento agregado exitosamente');
+                        await cargarAlimentos();
+                        return true;
+                    }
+                } catch (error) {
+                    console.error('Error:', error);
+                    alert('Error al agregar alimento');
+                }
+                setLoading(false);
+                return false;
+            };
+
+            const LoginPage = () => {
+                const [loginData, setLoginData] = useState({ username: '', password: '' });
+                const [error, setError] = useState('');
+
+                const handleLogin = () => {
+                    const user = users.find(u => u.username === loginData.username && u.password === loginData.password);
+                    if (user) {
+                        setIsLoggedIn(true);
+                        setUserType(user.type);
+                        setUsername(user.nombre);
+                        setCurrentPage('dashboard');
+                        setError('');
+                    } else {
+                        setError('Usuario o contraseña incorrectos');
+                    }
+                };
+
+                return (
+                    <div className="min-h-screen bg-gradient-to-b from-emerald-50 to-white flex items-center justify-center px-6">
+                        <div className="max-w-md w-full">
+                            <div className="text-center mb-8">
+                                <div className="w-20 h-20 bg-emerald-100 rounded-full flex items-center justify-center mb-4 mx-auto">
+                                    <span className="text-4xl">🐄</span>
+                                </div>
+                                <h1 className="text-5xl font-serif text-gray-800 mb-2">Bovius</h1>
+                                <p className="text-gray-600">Sistema de Gestión Ganadera</p>
+                            </div>
+
+                            <div className="bg-white p-8 rounded-2xl border border-gray-200 shadow-lg">
+                                <h2 className="text-2xl font-serif text-gray-800 mb-6">Iniciar sesión</h2>
+
+                                {error && (
+                                    <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-4">
+                                        {error}
+                                    </div>
+                                )}
+
+                                <div className="space-y-4">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">Usuario</label>
+                                        <input
+                                            type="text"
+                                            value={loginData.username}
+                                            onChange={(e) => setLoginData({...loginData, username: e.target.value})}
+                                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500"
+                                            placeholder="Ingresa tu usuario"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">Contraseña</label>
+                                        <input
+                                            type="password"
+                                            value={loginData.password}
+                                            onChange={(e) => setLoginData({...loginData, password: e.target.value})}
+                                            onKeyPress={(e) => e.key === 'Enter' && handleLogin()}
+                                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500"
+                                            placeholder="Ingresa tu contraseña"
+                                        />
+                                    </div>
+                                    <button
+                                        onClick={handleLogin}
+                                        className="w-full bg-emerald-700 text-white px-6 py-3 rounded-lg hover:bg-emerald-800 transition-colors font-medium"
+                                    >
+                                        Ingresar
+                                    </button>
+                                </div>
+
+                                <div className="mt-6 pt-6 border-t border-gray-200">
+                                    <p className="text-sm text-gray-600 mb-2">Usuarios de prueba:</p>
+                                    <div className="space-y-1 text-xs text-gray-500">
+                                        <p>Admin: <span className="font-mono">admin / admin123</span></p>
+                                        <p>Usuario: <span className="font-mono">usuario / user123</span></p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            const DashboardPage = () => (
+                <div className="max-w-7xl mx-auto px-6 py-8">
+                    <div className="flex justify-between items-center mb-8">
+                        <div>
+                            <h1 className="text-4xl font-serif text-gray-800 mb-2">Panel de control</h1>
+                            <p className="text-gray-600">Resumen general del hato</p>
+                        </div>
+                        <button
+                            onClick={() => { cargarVacas(); cargarAlimentos(); }}
+                            disabled={loading}
+                            className="flex items-center space-x-2 bg-emerald-700 text-white px-4 py-3 rounded-lg hover:bg-emerald-800 transition-colors disabled:bg-gray-400"
+                        >
+                            <span>🔄</span>
+                            <span>Actualizar</span>
+                        </button>
+                    </div>
+
+                    {loading ? (
+                        <div className="flex justify-center py-20">
+                            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-600"></div>
+                        </div>
+                    ) : (
+                        <>
+                            <div className="grid md:grid-cols-4 gap-6 mb-8">
+                                <div className="bg-emerald-50 text-emerald-700 p-6 rounded-2xl">
+                                    <p className="text-sm opacity-80 mb-2">Total de vacas</p>
+                                    <p className="text-4xl font-bold">{vacas.length}</p>
+                                </div>
+                                <div className="bg-blue-50 text-blue-700 p-6 rounded-2xl">
+                                    <p className="text-sm opacity-80 mb-2">En lactancia</p>
+                                    <p className="text-4xl font-bold">{vacas.filter(v => v.estado_productivo === 'Lactancia').length}</p>
+                                </div>
+                                <div className="bg-green-50 text-green-700 p-6 rounded-2xl">
+                                    <p className="text-sm opacity-80 mb-2">Saludables</p>
+                                    <p className="text-4xl font-bold">{vacas.filter(v => v.estado_salud === 'Saludable').length}</p>
+                                </div>
+                                <div className="bg-amber-50 text-amber-700 p-6 rounded-2xl">
+                                    <p className="text-sm opacity-80 mb-2">Alimentos</p>
+                                    <p className="text-4xl font-bold">{alimentos.length}</p>
+                                </div>
+                            </div>
+
+                            <div className="grid md:grid-cols-2 gap-6">
+                                <div className="bg-white p-6 rounded-2xl border border-gray-200">
+                                    <h3 className="text-xl font-serif text-gray-800 mb-4">Listado de vacas</h3>
+                                    {vacas.length === 0 ? (
+                                        <p className="text-gray-500 text-center py-8">No hay vacas registradas</p>
+                                    ) : (
+                                        <div className="space-y-3">
+                                            {vacas.slice(0, 5).map(vaca => (
+                                                <div key={vaca.id} className="flex justify-between items-center py-2 border-b border-gray-100">
+                                                    <div>
+                                                        <span className="text-gray-800 font-medium">{vaca.nombre}</span>
+                                                        <p className="text-xs text-gray-500">{vaca.raza}</p>
+                                                    </div>
+                                                    <span className="text-gray-600 text-sm">{vaca.estado_productivo}</span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="bg-white p-6 rounded-2xl border border-gray-200">
+                                    <h3 className="text-xl font-serif text-gray-800 mb-4">Alimentos disponibles</h3>
+                                    {alimentos.length === 0 ? (
+                                        <p className="text-gray-500 text-center py-8">No hay alimentos registrados</p>
+                                    ) : (
+                                        <div className="space-y-3">
+                                            {alimentos.slice(0, 5).map(alimento => (
+                                                <div key={alimento.id} className="flex justify-between items-center py-2 border-b border-gray-100">
+                                                    <span className="text-gray-800">{alimento.nombre}</span>
+                                                    <span className="text-gray-600 text-sm font-medium">${alimento.costo}/kg</span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </>
+                    )}
+                </div>
+            );
+
+            const VacasPage = () => {
+                const [showForm, setShowForm] = useState(false);
+                const [formData, setFormData] = useState({
+                    nombre: '',
+                    raza: razasVacas[0],
+                    peso: '',
+                    estado_productivo: 'Seca',
+                    estado_salud: 'Saludable',
+                    fecha_nacimiento: ''
+                });
+
+                const agregarVaca = async () => {
+                    if (formData.nombre && formData.peso) {
+                        const success = await agregarVacaAPI(formData);
+                        if (success) {
+                            setFormData({ nombre: '', raza: razasVacas[0], peso: '', estado_productivo: 'Seca', estado_salud: 'Saludable', fecha_nacimiento: '' });
+                            setShowForm(false);
+                        }
+                    } else {
+                        alert('Por favor completa todos los campos obligatorios');
+                    }
+                };
+
+                return (
+                    <div className="max-w-7xl mx-auto px-6 py-8">
+                        <div className="flex justify-between items-center mb-8">
+                            <div>
+                                <h1 className="text-4xl font-serif text-gray-800">Mis vacas</h1>
+                                <p className="text-gray-600 mt-1">Gestión completa del ganado</p>
+                            </div>
+                            <button
+                                onClick={() => setShowForm(!showForm)}
+                                className="flex items-center space-x-2 bg-emerald-700 text-white px-6 py-3 rounded-full hover:bg-emerald-800 transition-colors"
+                            >
+                                <span>➕</span>
+                                <span>Registrar vaca</span>
+                            </button>
+                        </div>
+
+                        {showForm && (
+                            <div className="bg-white p-8 rounded-2xl border border-gray-200 mb-8">
+                                <h3 className="text-2xl font-serif text-gray-800 mb-6">Nueva vaca</h3>
+                                <div className="grid md:grid-cols-2 gap-6">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">Nombre *</label>
+                                        <input
+                                            type="text"
+                                            value={formData.nombre}
+                                            onChange={(e) => setFormData({...formData, nombre: e.target.value})}
+                                            className="w-full px-4 py-3 border border-gray-300 rounded-lg"
+                                            placeholder="Ej: Margarita"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">Raza *</label>
+                                        <select
+                                            value={formData.raza}
+                                            onChange={(e) => setFormData({...formData, raza: e.target.value})}
+                                            className="w-full px-4 py-3 border border-gray-300 rounded-lg"
+                                        >
+                                            {razasVacas.map(raza => (
+                                                <option key={raza} value={raza}>{raza}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">Peso (kg) *</label>
+                                        <input
+                                            type="number"
+                                            value={formData.peso}
+                                            onChange={(e) => setFormData({...formData, peso: e.target.value})}
+                                            className="w-full px-4 py-3 border border-gray-300 rounded-lg"
+                                            placeholder="550"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">Fecha de nacimiento</label>
+                                        <input
+                                            type="date"
+                                            value={formData.fecha_nacimiento}
+                                            onChange={(e) => setFormData({...formData, fecha_nacimiento: e.target.value})}
+                                            className="w-full px-4 py-3 border border-gray-300 rounded-lg"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">Estado productivo</label>
+                                        <select
+                                            value={formData.estado_productivo}
+                                            onChange={(e) => setFormData({...formData, estado_productivo: e.target.value})}
+                                            className="w-full px-4 py-3 border border-gray-300 rounded-lg"
+                                        >
+                                            <option>Seca</option>
+                                            <option>Lactancia</option>
+                                            <option>Preñada</option>
+                                            <option>Novilla</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">Estado de salud</label>
+                                        <select
+                                            value={formData.estado_salud}
+                                            onChange={(e) => setFormData({...formData, estado_salud: e.target.value})}
+                                            className="w-full px-4 py-3 border border-gray-300 rounded-lg"
+                                        >
+                                            <option>Saludable</option>
+                                            <option>En tratamiento</option>
+                                            <option>Enferma</option>
+                                        </select>
+                                    </div>
+                                    <div className="md:col-span-2 flex space-x-4">
+                                        <button
+                                            onClick={agregarVaca}
+                                            disabled={loading}
+                                            className="flex-1 bg-emerald-700 text-white px-6 py-3 rounded-lg hover:bg-emerald-800 transition-colors disabled:bg-gray-400"
+                                        >
+                                            {loading ? 'Guardando...' : 'Guardar vaca'}
+                                        </button>
+                                        <button
+                                            onClick={() => setShowForm(false)}
+                                            className="px-6 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                                        >
+                                            Cancelar
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {loading ? (
+                            <div className="flex justify-center py-20">
+                                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-600"></div>
+                            </div>
+                        ) : vacas.length === 0 ? (
+                            <div className="bg-white p-12 rounded-2xl border border-gray-200 text-center">
+                                <span className="text-6xl">🐄</span>
+                                <p className="text-gray-500 text-lg mt-4">No hay vacas registradas</p>
+                            </div>
+                        ) : (
+                            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                {vacas.map(vaca => (
+                                    <div key={vaca.id} className="bg-white p-6 rounded-2xl border border-gray-200 hover:shadow-lg transition-shadow">
+                                        <div className="flex justify-between items-start mb-4">
+                                            <div>
+                                                <h3 className="text-xl font-serif text-gray-800">{vaca.nombre}</h3>
+                                                <p className="text-sm text-gray-500">{vaca.id}</p>
+                                            </div>
+                                            {userType === 'admin' && (
+                                                <button
+                                                    onClick={() => eliminarVacaAPI(vaca.id)}
+                                                    className="text-red-600 hover:bg-red-50 p-2 rounded-lg"
+                                                >
+                                                    🗑️
+                                                </button>
+                                            )}
+                                        </div>
+                                        <div className="space-y-2 text-sm">
+                                            <div className="flex justify-between">
+                                                <span className="text-gray-600">Raza:</span>
+                                                <span className="text-gray-800 font-medium">{vaca.raza}</span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span className="text-gray-600">Peso:</span>
+                                                <span className="text-gray-800 font-medium">{vaca.peso} kg</span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span className="text-gray-600">Estado:</span>
+                                                <span className="text-gray-800 font-medium">{vaca.estado_productivo}</span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span className="text-gray-600">Salud:</span>
+                                                <span className={`font-medium ${vaca.estado_salud === 'Saludable' ? 'text-green-600' : 'text-yellow-600'}`}>
+                                                    {vaca.estado_salud}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                );
+            };
+
+            if (!isLoggedIn) {
+                return <LoginPage />;
+            }
+
+            return (
+                <div className="min-h-screen bg-gray-50">
+                    <nav className="fixed top-0 w-full bg-white/90 backdrop-blur-sm border-b border-gray-200 z-50">
+                        <div className="max-w-7xl mx-auto px-6 py-4">
+                            <div className="flex justify-between items-center">
+                                <div className="flex items-center space-x-2">
+                                    <div className="w-10 h-10 bg-emerald-100 rounded-full flex items-center justify-center">
+                                        <span className="text-2xl">🐄</span>
+                                    </div>
+                                    <div>
+                                        <span className="text-2xl font-serif text-gray-800">Bovius</span>
+                                        <p className="text-xs text-gray-500">{username}</p>
+                                    </div>
+                                </div>
+
+                                <div className="flex items-center space-x-1">
+                                    <button
+                                        onClick={() => setCurrentPage('dashboard')}
+                                        className={`px-4 py-2 rounded-lg transition-all ${currentPage === 'dashboard' ? 'bg-emerald-100 text-emerald-800' : 'text-gray-600 hover:bg-gray-100'}`}
+                                    >
+                                        📊 Dashboard
+                                    </button>
+                                    <button
+                                        onClick={() => setCurrentPage('vacas')}
+                                        className={`px-4 py-2 rounded-lg transition-all ${currentPage === 'vacas' ? 'bg-emerald-100 text-emerald-800' : 'text-gray-600 hover:bg-gray-100'}`}
+                                    >
+                                        🐄 Vacas
+                                    </button>
+                                    <button
+                                        onClick={() => {
+                                            setIsLoggedIn(false);
+                                            setUserType(null);
+                                            setCurrentPage('home');
+                                        }}
+                                        className="ml-4 px-4 py-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                                    >
+                                        🚪 Salir
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </nav>
+
+                    <main className="pt-20">
+                        {currentPage === 'dashboard' && <DashboardPage />}
+                        {currentPage === 'vacas' && <VacasPage />}
+                    </main>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<BoviusSystem />, document.getElementById('app'));
+    </script>
+</body>
+</html>
+```
+
+4. Haz scroll hasta abajo y haz clic en **"Commit new file"**
+
+#### **Paso 4: Activar GitHub Pages**
+1. En tu repositorio, ve a **Settings** (Configuración)
+2. En el menú lateral izquierdo, busca **"Pages"**
+3. En **"Branch"** selecciona: **main** y carpeta **/ (root)**
+4. Haz clic en **"Save"**
+5. Espera 1-2 minutos
+
+#### **Paso 5: Ver tu página web** 🎉
+Tu página estará disponible en:
+```
+https://TU_USUARIO.github.io/bovius
+```
+
+Por ejemplo, si tu usuario es `juanperez`, será:
+```
+https://juanperez.github.io/bovius
